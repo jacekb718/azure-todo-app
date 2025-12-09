@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Azure To-Do List</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 600px; margin: auto; }
+        input[type="text"] { width: 70%; padding: 10px; margin-right: 10px; }
+        button { padding: 10px 15px; background-color: #0078d4; color: white; border: none; cursor: pointer; }
+        ul { list-style: none; padding: 0; }
+        li { padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; }
+        .delete-btn { background-color: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Moja Lista Zadań na Azure</h1>
+        
+        <div style="margin-bottom: 20px;">
+            <input type="text" id="taskInput" placeholder="Nowe zadanie...">
+            <button onclick="addTask()">Dodaj</button>
+        </div>
+
+        <ul id="taskList">
+            </ul>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', fetchTasks);
+
+        async function fetchTasks() {
+            const list = document.getElementById('taskList');
+            list.innerHTML = 'Ładowanie zadań...';
+            
+            try {
+                const response = await fetch('/api/Tasks');
+                if (response.ok) {
+                    const tasks = await response.json();
+                    list.innerHTML = '';
+                    tasks.forEach(task => renderTask(task));
+                } else {
+                    list.innerHTML = 'Błąd ładowania zadań z API.';
+                }
+            } catch (error) {
+                list.innerHTML = 'Błąd połączenia z serwerem.';
+            }
+        }
+
+        async function addTask() {
+            const input = document.getElementById('taskInput');
+            const description = input.value.trim();
+            if (!description) return;
+
+            const response = await fetch('/api/Tasks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description })
+            });
+
+            if (response.ok) {
+                input.value = '';
+                fetchTasks();
+            } else {
+                alert('Nie udało się dodać zadania.');
+            }
+        }
+
+        function renderTask(task) {
+            const li = document.createElement('li');
+            li.textContent = task.description;
+            li.dataset.rowKey = task.rowKey;
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = 'Usuń';
+            deleteBtn.className = 'delete-btn';
+            deleteBtn.onclick = () => deleteTask(task.rowKey);
+
+            li.appendChild(deleteBtn);
+            document.getElementById('taskList').appendChild(li);
+        }
+        
+        async function deleteTask(rowKey) {
+            const response = await fetch(`/api/Tasks?rowKey=${rowKey}`, {
+                method: 'DELETE'
+            });
+
+            if (response.ok) {
+                fetchTasks();
+            } else {
+                alert('Nie udało się usunąć zadania.');
+            }
+        }
+    </script>
+</body>
+</html>
